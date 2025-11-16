@@ -6,7 +6,11 @@
       "Bash(dotnet build:*)",
       "Bash(mysql:*)",
       "Bash(dotnet ef migrations:*)",
-      "Bash(dotnet ef database update:*)"
+      "Bash(dotnet ef database update:*)",
+      "Bash(\"C:\\Program Files\\MySQL\\MySQL Server 8.0\\bin\\mysql.exe\" -u root -p12345678 -e \"SHOW DATABASES LIKE ''ositopolar_notifications'';\")",
+      "Bash(dotnet run)",
+      "Bash(curl:*)",
+      "Bash(python:*)"
     ],
     "deny": [],
     "ask": []

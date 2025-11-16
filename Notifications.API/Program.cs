@@ -69,6 +69,11 @@ builder.Services.AddScoped<IInAppNotificationQueryService, InAppNotificationQuer
 builder.Services.AddScoped<IEmailProvider, MailerSendEmailProvider>();
 builder.Services.AddScoped<ITemplateRenderer, TemplateRenderer>();
 
+// Dependency Injection - ACL Facades
+// ⚠️ DISABLED: NotificationContextFacade namespace issue - needs investigation
+// builder.Services.AddScoped<OsitoPolar.Notifications.Service.Notifications.Interfaces.ACL.INotificationContextFacade,
+//     OsitoPolar.Notifications.Service.Notifications.Application.ACL.NotificationContextFacade>();
+
 // Controllers
 builder.Services.AddControllers(options =>
 {
