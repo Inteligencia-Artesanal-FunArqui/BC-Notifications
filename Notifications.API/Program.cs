@@ -13,6 +13,7 @@ using OsitoPolar.Notifications.Service.Shared.Infrastructure.Persistence.EFC.Con
 using OsitoPolar.Notifications.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
 using OsitoPolar.Notifications.Service.Shared.Domain.Repositories;
 using OsitoPolar.Notifications.Service.Shared.Infrastructure.Persistence.EFC.Repositories;
+using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,19 +44,9 @@ builder.Services.AddDbContext<NotificationsDbContext>(options =>
 // Register DbContext as base class for UnitOfWork and BaseRepository
 builder.Services.AddScoped<DbContext>(provider => provider.GetRequiredService<NotificationsDbContext>());
 
-// MailerSend Configuration
-var mailerSendConfig = new MailerSendConfiguration
-{
-    SmtpHost = builder.Configuration["MailerSend:SmtpHost"] ?? "smtp.mailersend.net",
-    SmtpPort = int.Parse(builder.Configuration["MailerSend:SmtpPort"] ?? "587"),
-    SmtpUsername = builder.Configuration["MailerSend:SmtpUsername"] ?? throw new InvalidOperationException("MailerSend username not configured"),
-    SmtpPassword = builder.Configuration["MailerSend:SmtpPassword"] ?? throw new InvalidOperationException("MailerSend password not configured"),
-    FromEmail = builder.Configuration["MailerSend:FromEmail"] ?? "noreply@ositopolar.com",
-    FromName = builder.Configuration["MailerSend:FromName"] ?? "OsitoPolar",
-    EnableSsl = bool.Parse(builder.Configuration["MailerSend:EnableSsl"] ?? "true")
-};
-
-builder.Services.AddSingleton(mailerSendConfig);
+// MailerSend Configuration (using IOptions pattern like monolith)
+builder.Services.Configure<MailerSendConfiguration>(
+    builder.Configuration.GetSection("EmailProviders:MailerSend"));
 
 // Dependency Injection - Repositories
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
@@ -73,6 +64,38 @@ builder.Services.AddScoped<ITemplateRenderer, TemplateRenderer>();
 // ⚠️ DISABLED: NotificationContextFacade namespace issue - needs investigation
 // builder.Services.AddScoped<OsitoPolar.Notifications.Service.Notifications.Interfaces.ACL.INotificationContextFacade,
 //     OsitoPolar.Notifications.Service.Notifications.Application.ACL.NotificationContextFacade>();
+
+// ===========================
+// MassTransit + RabbitMQ Configuration
+// ===========================
+builder.Services.AddMassTransit(x =>
+{
+    // Register Event Consumers
+    x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.WorkOrderCompletedEventConsumer>();
+
+    // Configure RabbitMQ
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitMqHost = builder.Configuration["RabbitMQ:Host"] ?? "localhost";
+        var rabbitMqPort = builder.Configuration["RabbitMQ:Port"] ?? "5672";
+        var rabbitMqUser = builder.Configuration["RabbitMQ:Username"] ?? "guest";
+        var rabbitMqPass = builder.Configuration["RabbitMQ:Password"] ?? "guest";
+
+        cfg.Host($"rabbitmq://{rabbitMqHost}:{rabbitMqPort}", h =>
+        {
+            h.Username(rabbitMqUser);
+            h.Password(rabbitMqPass);
+        });
+
+        // Configure message retry policy
+        cfg.UseMessageRetry(r => r.Incremental(3, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)));
+
+        // Auto-configure all consumers
+        cfg.ConfigureEndpoints(context);
+    });
+});
+
+Console.WriteLine("✅ MassTransit + RabbitMQ configured for Notifications Service");
 
 // Controllers
 builder.Services.AddControllers(options =>
