@@ -14,6 +14,9 @@ using OsitoPolar.Notifications.Service.Shared.Infrastructure.Persistence.EFC.Con
 using OsitoPolar.Notifications.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
 using OsitoPolar.Notifications.Service.Shared.Domain.Repositories;
 using OsitoPolar.Notifications.Service.Shared.Infrastructure.Persistence.EFC.Repositories;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Tokens.JWT.Configuration;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Tokens.JWT.Services;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Pipeline.Middleware.Extensions;
 using MassTransit;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -61,10 +64,13 @@ builder.Services.AddScoped<IInAppNotificationQueryService, InAppNotificationQuer
 builder.Services.AddScoped<IEmailProvider, MailerSendEmailProvider>();
 builder.Services.AddScoped<ITemplateRenderer, TemplateRenderer>();
 
+// JWT Token Configuration - Must use same secret as IAM Service
+builder.Services.Configure<TokenSettings>(builder.Configuration.GetSection("TokenSettings"));
+builder.Services.AddScoped<ITokenService, TokenService>();
+
 // Dependency Injection - ACL Facades
-// ⚠️ DISABLED: NotificationContextFacade namespace issue - needs investigation
-// builder.Services.AddScoped<OsitoPolar.Notifications.Service.Notifications.Interfaces.ACL.INotificationContextFacade,
-//     OsitoPolar.Notifications.Service.Notifications.Application.ACL.NotificationContextFacade>();
+builder.Services.AddScoped<OsitoPolar.Notifications.Service.Interfaces.ACL.INotificationContextFacade,
+    OsitoPolar.Notifications.Service.Application.ACL.NotificationContextFacade>();
 
 // ===========================
 // FASE 2: HTTP Facades for Microservices Communication
@@ -87,6 +93,17 @@ builder.Services.AddHttpClient<IEquipmentHttpFacade, EquipmentHttpFacade>(client
         ?? throw new InvalidOperationException("EquipmentService URL not configured");
 
     client.BaseAddress = new Uri(equipmentUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
+});
+
+// ServiceRequests Service - for getting owner ID from service requests (work order notifications)
+builder.Services.AddHttpClient<IServiceRequestsHttpFacade, ServiceRequestsHttpFacade>(client =>
+{
+    var serviceRequestsUrl = builder.Configuration["ServiceUrls:ServiceRequestsService"]
+        ?? throw new InvalidOperationException("ServiceRequestsService URL not configured");
+
+    client.BaseAddress = new Uri(serviceRequestsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
 });
@@ -153,8 +170,8 @@ using (var scope = app.Services.CreateScope())
     var context = services.GetRequiredService<NotificationsDbContext>();
     try
     {
-        context.Database.CanConnect();
-        Console.WriteLine("✅ Database connection successful");
+        context.Database.EnsureCreated();
+        Console.WriteLine("✅ Database connection successful and schema ensured");
     }
     catch (Exception ex)
     {
@@ -170,6 +187,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("AllowAllPolicy");
+
+// JWT Authorization Middleware - validates tokens and sets HttpContext.Items["User"]
+app.UseRequestAuthorization();
 
 app.UseAuthorization();
 

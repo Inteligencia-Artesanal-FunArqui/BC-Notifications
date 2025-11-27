@@ -14,15 +14,18 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
 {
     private readonly IInAppNotificationCommandService _notificationService;
     private readonly IEquipmentHttpFacade _equipmentFacade;
+    private readonly IServiceRequestsHttpFacade _serviceRequestsFacade;
     private readonly ILogger<WorkOrderCompletedEventConsumer> _logger;
 
     public WorkOrderCompletedEventConsumer(
         IInAppNotificationCommandService notificationService,
         IEquipmentHttpFacade equipmentFacade,
+        IServiceRequestsHttpFacade serviceRequestsFacade,
         ILogger<WorkOrderCompletedEventConsumer> logger)
     {
         _notificationService = notificationService;
         _equipmentFacade = equipmentFacade;
+        _serviceRequestsFacade = serviceRequestsFacade;
         _logger = logger;
     }
 
@@ -56,29 +59,32 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
 
             var severity = eventData.FinalStatus == "CompletedWithIssues" ? "warning" : "success";
 
-            // TODO: We need to get the owner userId from ServiceRequest
-            // For now, we'll log a warning since we don't have a ServiceRequestsHttpFacade yet
-            // This will be fixed when we implement ServiceRequests HTTP communication
-            _logger.LogWarning(
-                "[Notifications->WorkOrders] Cannot send notification - need ServiceRequestsHttpFacade to get owner from ServiceRequestId {ServiceRequestId}",
-                eventData.ServiceRequestId);
+            // Get owner ID from ServiceRequest using the new facade
+            var ownerId = await _serviceRequestsFacade.GetOwnerIdByServiceRequestId(eventData.ServiceRequestId);
 
-            // When ServiceRequestsHttpFacade is implemented, we'll do:
-            // var ownerId = await _serviceRequestsFacade.GetOwnerIdByServiceRequestId(eventData.ServiceRequestId);
-            // var command = new CreateInAppNotificationCommand(
-            //     UserId: ownerId,
-            //     Title: title,
-            //     Message: message,
-            //     Type: "work_order_completed",
-            //     Severity: severity,
-            //     EquipmentId: eventData.EquipmentId,
-            //     ServiceRequestId: eventData.ServiceRequestId
-            // );
-            // await _notificationService.Handle(command);
+            if (ownerId.HasValue)
+            {
+                var command = new CreateInAppNotificationCommand(
+                    UserId: ownerId.Value,
+                    Title: title,
+                    Message: message,
+                    Type: "work_order_completed",
+                    Severity: severity,
+                    EquipmentId: eventData.EquipmentId,
+                    ServiceRequestId: eventData.ServiceRequestId
+                );
+                await _notificationService.Handle(command);
 
-            _logger.LogInformation(
-                "[Notifications->WorkOrders] WorkOrderCompletedEvent processed (notification pending ServiceRequests facade implementation)",
-                eventData.WorkOrderId);
+                _logger.LogInformation(
+                    "[Notifications->WorkOrders] WorkOrderCompletedEvent processed - Notification sent to owner {OwnerId} for WorkOrderId={WorkOrderId}",
+                    ownerId.Value, eventData.WorkOrderId);
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "[Notifications->WorkOrders] Could not find owner for ServiceRequestId {ServiceRequestId}, notification not sent",
+                    eventData.ServiceRequestId);
+            }
         }
         catch (Exception ex)
         {
