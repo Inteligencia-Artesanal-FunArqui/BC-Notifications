@@ -9,6 +9,7 @@ using OsitoPolar.Notifications.Service.Infrastructure.Persistence.EFC.Configurat
 using OsitoPolar.Notifications.Service.Infrastructure.Persistence.EFC.Repositories;
 using OsitoPolar.Notifications.Service.Infrastructure.External.MailerSend;
 using OsitoPolar.Notifications.Service.Infrastructure.Services;
+using OsitoPolar.Notifications.Service.Infrastructure.External.Http;
 using OsitoPolar.Notifications.Service.Shared.Infrastructure.Persistence.EFC.Configuration.Extensions;
 using OsitoPolar.Notifications.Service.Shared.Infrastructure.Interfaces.ASP.Configuration;
 using OsitoPolar.Notifications.Service.Shared.Domain.Repositories;
@@ -66,12 +67,39 @@ builder.Services.AddScoped<ITemplateRenderer, TemplateRenderer>();
 //     OsitoPolar.Notifications.Service.Notifications.Application.ACL.NotificationContextFacade>();
 
 // ===========================
+// FASE 2: HTTP Facades for Microservices Communication
+// ===========================
+// Profiles Service - for getting user information (provider userId, etc.)
+builder.Services.AddHttpClient<IProfilesHttpFacade, ProfilesHttpFacade>(client =>
+{
+    var profilesUrl = builder.Configuration["ServiceUrls:ProfilesService"]
+        ?? throw new InvalidOperationException("ProfilesService URL not configured");
+
+    client.BaseAddress = new Uri(profilesUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
+});
+
+// Equipment Service - for getting equipment names in notifications
+builder.Services.AddHttpClient<IEquipmentHttpFacade, EquipmentHttpFacade>(client =>
+{
+    var equipmentUrl = builder.Configuration["ServiceUrls:EquipmentService"]
+        ?? throw new InvalidOperationException("EquipmentService URL not configured");
+
+    client.BaseAddress = new Uri(equipmentUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+    client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
+});
+
+// ===========================
 // MassTransit + RabbitMQ Configuration
 // ===========================
 builder.Services.AddMassTransit(x =>
 {
     // Register Event Consumers
     x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.WorkOrderCompletedEventConsumer>();
+    x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.PaymentProcessedEventConsumer>();
+    x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.EquipmentRentalCompletedEventConsumer>();
 
     // Configure RabbitMQ
     x.UsingRabbitMq((context, cfg) =>
