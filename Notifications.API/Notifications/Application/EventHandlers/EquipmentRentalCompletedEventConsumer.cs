@@ -44,8 +44,11 @@ public class EquipmentRentalCompletedEventConsumer : IConsumer<EquipmentRentalCo
             var renterMessage = $"You have successfully rented {eventData.EquipmentName} for {eventData.RentalDurationMonths} month(s). " +
                                $"Total: ${eventData.TotalAmount:F2}. Rental ends on {eventData.RentalEndDate:yyyy-MM-dd}.";
 
+            // OwnerId on the event is the owner PROFILE id; in-app notifications are addressed to the USER id.
+            var ownerUserId = await _profilesFacade.GetOwnerUserIdByOwnerId(eventData.OwnerId);
+
             var renterCommand = new CreateInAppNotificationCommand(
-                UserId: eventData.OwnerId,
+                UserId: ownerUserId,
                 Title: "Equipment Rental Confirmed",
                 Message: renterMessage,
                 Type: "equipment_rental",
@@ -56,11 +59,20 @@ public class EquipmentRentalCompletedEventConsumer : IConsumer<EquipmentRentalCo
             // Owner and provider notifications are deduped separately so a retry after a partial failure
             // does not notify the owner twice.
             var rentalKey = string.IsNullOrEmpty(eventData.StripeSessionId) ? $"eq:{eventData.EquipmentId}:{eventData.RentalStartDate:O}" : eventData.StripeSessionId;
-            await _inbox.RunOnceAsync("RentalOwnerNotice", rentalKey, async () => { await _notificationService.Handle(renterCommand); });
-
-            _logger.LogInformation(
-                "[Notifications->Equipment] Rental confirmation sent to owner {OwnerId}",
-                eventData.OwnerId);
+            if (ownerUserId > 0)
+            {
+                await _inbox.RunOnceAsync("RentalOwnerNotice", rentalKey, async () => { await _notificationService.Handle(renterCommand); });
+                _logger.LogInformation(
+                    "[Notifications->Equipment] Rental confirmation sent to owner {OwnerId} (UserId={UserId})",
+                    eventData.OwnerId, ownerUserId);
+            }
+            else
+            {
+                // Never fall back to the profile id: it would notify an unrelated user.
+                _logger.LogWarning(
+                    "[Notifications->Equipment] Could not resolve the user id of owner profile {OwnerId}, owner notification not sent",
+                    eventData.OwnerId);
+            }
 
             // Notify the provider about payment received
             var providerUserId = await _profilesFacade.GetProviderUserIdByProviderId(eventData.ProviderId);
