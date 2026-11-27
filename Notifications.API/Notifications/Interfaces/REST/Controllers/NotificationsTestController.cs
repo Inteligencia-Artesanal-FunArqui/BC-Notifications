@@ -1,3 +1,5 @@
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using Microsoft.AspNetCore.Mvc;
 using OsitoPolar.Notifications.Service.Application.Internal.CommandServices;
 using OsitoPolar.Notifications.Service.Domain.Model.Commands;
@@ -9,6 +11,7 @@ namespace OsitoPolar.Notifications.Service.Interfaces.REST.Controllers;
 /// <summary>
 /// Test controller for sending test emails
 /// </summary>
+[RequireRoles(Roles.Admin)]
 [ApiController]
 [Route("api/v1/notifications/test")]
 public class NotificationsTestController : ControllerBase
@@ -59,7 +62,7 @@ public class NotificationsTestController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending test email");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -98,7 +101,7 @@ public class NotificationsTestController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending test email");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -135,7 +138,7 @@ public class NotificationsTestController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending test email");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -176,7 +179,7 @@ public class NotificationsTestController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending test email");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -228,7 +231,7 @@ public class NotificationsTestController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending test email");
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 }
