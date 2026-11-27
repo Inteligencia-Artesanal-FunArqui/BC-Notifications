@@ -122,6 +122,9 @@ builder.Services.AddHttpClient<IServiceRequestsHttpFacade, ServiceRequestsHttpFa
 // ===========================
 builder.Services.AddMassTransit(x =>
 {
+    // One queue per service+consumer ("notifications-<Message>"): the default name is the consumer class name, so two services with a same-named consumer would compete for one queue and split the messages.
+    x.SetEndpointNameFormatter(new DefaultEndpointNameFormatter("notifications-", includeNamespace: false));
+
     // Register Event Consumers
     x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.WorkOrderCompletedEventConsumer>();
     x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.PaymentProcessedEventConsumer>();
