@@ -4,6 +4,7 @@ using Swashbuckle.AspNetCore.Annotations;
 using OsitoPolar.Notifications.Service.Domain.Model.Commands;
 using OsitoPolar.Notifications.Service.Domain.Model.Queries;
 using OsitoPolar.Notifications.Service.Domain.Services;
+using OsitoPolar.Notifications.Service.Shared.Contracts;
 using OsitoPolar.Notifications.Service.Shared.Domain.Model;
 
 namespace OsitoPolar.Notifications.Service.Interfaces.REST.Controllers;
@@ -77,7 +78,8 @@ public class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// Get all notifications for the authenticated user
+    /// Get the authenticated user's notifications, newest first. Shape matches the frontend
+    /// (description/status) and keeps the original fields (message/isRead). Paging via page/pageSize.
     /// </summary>
     [HttpGet]
     [SwaggerOperation(
@@ -86,45 +88,56 @@ public class NotificationsController : ControllerBase
         OperationId = "GetMyNotifications")]
     [SwaggerResponse(StatusCodes.Status200OK, "List of notifications")]
     [SwaggerResponse(StatusCodes.Status401Unauthorized, "User not authenticated")]
-    public async Task<IActionResult> GetMyNotifications()
+    public async Task<IActionResult> GetMyNotifications([FromQuery] int? page = null, [FromQuery] int? pageSize = null)
     {
-        try
+        var user = GetAuthenticatedUser();
+        if (user == null)
         {
-            var user = GetAuthenticatedUser();
-            if (user == null)
-            {
-                return Unauthorized(new { message = "User not authenticated" });
-            }
-
-            _logger.LogInformation("Fetching notifications for user {UserId}", user.Id);
-
-            var query = new GetNotificationsByUserIdQuery(user.Id);
-            var notifications = await _queryService.Handle(query);
-
-            var response = notifications.Select(n => new
-            {
-                id = n.Id,
-                userId = n.UserId,
-                title = n.Title,
-                message = n.Message,
-                type = n.Type,
-                severity = n.Severity,
-                equipmentId = n.EquipmentId,
-                serviceRequestId = n.ServiceRequestId,
-                isRead = n.IsRead,
-                timestamp = n.Timestamp,
-                readAt = n.ReadAt,
-                metadata = n.Metadata
-            });
-
-            return Ok(response);
+            return Unauthorized(new { message = "User not authenticated" });
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error getting notifications for authenticated user");
-            return StatusCode(500, new { message = "Internal server error" });
-        }
+
+        var notifications = await _queryService.Handle(new GetNotificationsByUserIdQuery(user.Id));
+        var response = notifications.OrderByDescending(n => n.Timestamp).Select(ToResource).ToList();
+        return this.PagedOk(response, page, pageSize);
     }
+
+    /// <summary>
+    /// Frontend alias: PATCH /notifications/{id} with {status:'read'} (or {isRead:true}).
+    /// </summary>
+    [HttpPatch("{notificationId:int}")]
+    [SwaggerOperation(Summary = "Update Notification (mark read)", OperationId = "PatchNotification")]
+    public async Task<IActionResult> PatchNotification(int notificationId, [FromBody] PatchNotificationRequest request)
+    {
+        var user = GetAuthenticatedUser();
+        if (user == null) return Unauthorized(new { message = "User not authenticated" });
+
+        var markRead = string.Equals(request.Status, "read", StringComparison.OrdinalIgnoreCase) || request.IsRead == true;
+        if (!markRead)
+            return new ObjectResult(new ProblemDetails { Status = 400, Title = "Validation failed", Detail = "Only status 'read' is supported." }) { StatusCode = 400 };
+
+        var notification = await _commandService.Handle(new MarkNotificationAsReadCommand(notificationId, user.Id));
+        if (notification == null)
+            return new ObjectResult(new ProblemDetails { Status = 404, Title = "Not found", Detail = "Notification not found." }) { StatusCode = 404 };
+        return Ok(ToResource(notification));
+    }
+
+    private static object ToResource(Domain.Model.Aggregates.InAppNotification n) => new
+    {
+        id = n.Id,
+        userId = n.UserId,
+        title = n.Title,
+        message = n.Message,
+        description = n.Message,
+        type = n.Type,
+        severity = n.Severity,
+        equipmentId = n.EquipmentId,
+        serviceRequestId = n.ServiceRequestId,
+        isRead = n.IsRead,
+        status = n.IsRead ? "read" : "unread",
+        timestamp = n.Timestamp,
+        readAt = n.ReadAt,
+        metadata = n.Metadata
+    };
 
     /// <summary>
     /// Mark a specific notification as read (authenticated)
@@ -209,4 +222,10 @@ public class NotificationsController : ControllerBase
             return StatusCode(500, new { message = "Internal server error" });
         }
     }
+}
+
+public class PatchNotificationRequest
+{
+    public string? Status { get; set; }
+    public bool? IsRead { get; set; }
 }
