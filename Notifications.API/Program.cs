@@ -71,6 +71,7 @@ builder.Services.Configure<TokenSettings>(builder.Configuration.GetSection("Toke
 if (string.IsNullOrWhiteSpace(builder.Configuration["TokenSettings:Secret"]))
     throw new InvalidOperationException("TokenSettings__Secret is not configured (set it via environment).");
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddTransient<ServiceTokenHandler>();
 
 // Dependency Injection - ACL Facades
 builder.Services.AddScoped<OsitoPolar.Notifications.Service.Interfaces.ACL.INotificationContextFacade,
@@ -88,7 +89,7 @@ builder.Services.AddHttpClient<IProfilesHttpFacade, ProfilesHttpFacade>(client =
     client.BaseAddress = new Uri(profilesUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 // Equipment Service - for getting equipment names in notifications
 builder.Services.AddHttpClient<IEquipmentHttpFacade, EquipmentHttpFacade>(client =>
@@ -99,7 +100,7 @@ builder.Services.AddHttpClient<IEquipmentHttpFacade, EquipmentHttpFacade>(client
     client.BaseAddress = new Uri(equipmentUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 // ServiceRequests Service - for getting owner ID from service requests (work order notifications)
 builder.Services.AddHttpClient<IServiceRequestsHttpFacade, ServiceRequestsHttpFacade>(client =>
@@ -110,7 +111,7 @@ builder.Services.AddHttpClient<IServiceRequestsHttpFacade, ServiceRequestsHttpFa
     client.BaseAddress = new Uri(serviceRequestsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
-});
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 // ===========================
 // MassTransit + RabbitMQ Configuration
