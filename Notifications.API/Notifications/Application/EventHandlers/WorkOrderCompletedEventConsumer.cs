@@ -3,6 +3,7 @@ using OsitoPolar.Shared.Events.Events;
 using OsitoPolar.Notifications.Service.Domain.Services;
 using OsitoPolar.Notifications.Service.Domain.Model.Commands;
 using OsitoPolar.Notifications.Service.Infrastructure.External.Http;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Inbox;
 
 namespace OsitoPolar.Notifications.Service.Application.EventHandlers;
 
@@ -15,14 +16,17 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
     private readonly IInAppNotificationCommandService _notificationService;
     private readonly IEquipmentHttpFacade _equipmentFacade;
     private readonly IServiceRequestsHttpFacade _serviceRequestsFacade;
+    private readonly IInbox _inbox;
     private readonly ILogger<WorkOrderCompletedEventConsumer> _logger;
 
     public WorkOrderCompletedEventConsumer(
         IInAppNotificationCommandService notificationService,
         IEquipmentHttpFacade equipmentFacade,
         IServiceRequestsHttpFacade serviceRequestsFacade,
+        IInbox inbox,
         ILogger<WorkOrderCompletedEventConsumer> logger)
     {
+        _inbox = inbox;
         _notificationService = notificationService;
         _equipmentFacade = equipmentFacade;
         _serviceRequestsFacade = serviceRequestsFacade;
@@ -39,6 +43,9 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
 
         try
         {
+            // One notification per work order: redeliveries are skipped by the inbox.
+            await _inbox.RunOnceAsync("WorkOrderCompleted", $"wo:{eventData.WorkOrderId}", async () =>
+            {
             // Get equipment name for better notification message
             var equipmentName = await _equipmentFacade.GetEquipmentNameById(eventData.EquipmentId);
             var equipmentInfo = !string.IsNullOrEmpty(equipmentName) ? equipmentName : $"Equipment #{eventData.EquipmentId}";
@@ -85,6 +92,7 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
                     "[Notifications->WorkOrders] Could not find owner for ServiceRequestId {ServiceRequestId}, notification not sent",
                     eventData.ServiceRequestId);
             }
+            });
         }
         catch (Exception ex)
         {

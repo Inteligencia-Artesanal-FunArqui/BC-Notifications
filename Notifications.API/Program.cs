@@ -55,6 +55,7 @@ builder.Services.Configure<MailerSendConfiguration>(
     builder.Configuration.GetSection("EmailProviders:MailerSend"));
 
 // Dependency Injection - Repositories
+builder.Services.AddScoped<OsitoPolar.Notifications.Service.Shared.Infrastructure.Inbox.IInbox, OsitoPolar.Notifications.Service.Shared.Infrastructure.Inbox.EfInbox>();
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<IInAppNotificationRepository, InAppNotificationRepository>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
