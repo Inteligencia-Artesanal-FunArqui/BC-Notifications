@@ -57,9 +57,11 @@ public class InboxDedupeTests : IAsyncLifetime
     private sealed class CountingNotifications : IInAppNotificationCommandService
     {
         public int Created;
+        public System.Collections.Concurrent.ConcurrentBag<int> UserIds = new();
         public Task<InAppNotification> Handle(CreateInAppNotificationCommand command)
         {
             Interlocked.Increment(ref Created);
+            UserIds.Add(command.UserId);
             return Task.FromResult<InAppNotification>(null!);
         }
         public Task<InAppNotification?> Handle(MarkNotificationAsReadCommand command) => Task.FromResult<InAppNotification?>(null);
@@ -119,5 +121,14 @@ public class InboxDedupeTests : IAsyncLifetime
         await _harness.Bus.Publish(ev);
         await WaitConsumed<EquipmentRentalCompletedEvent>(2);
         Assert.Equal(2, _notes.Created);
+    }
+
+    [Fact]
+    public async Task RentalCompleted_AddressesOwnerNoticeToTheOwnersUserId_NotTheProfileId()
+    {
+        // OwnerId on the event is the owner PROFILE id (4); FakeProfiles maps it to user 104, provider 1 to user 55.
+        await _harness.Bus.Publish(new EquipmentRentalCompletedEvent { EquipmentId = 5, EquipmentName = "F", OwnerId = 4, ProviderId = 1, StripeSessionId = "cs_user" });
+        await WaitConsumed<EquipmentRentalCompletedEvent>(1);
+        Assert.Equal(new[] { 55, 104 }, _notes.UserIds.OrderBy(x => x).ToArray());
     }
 }
