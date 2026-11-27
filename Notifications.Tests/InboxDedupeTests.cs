@@ -77,6 +77,7 @@ public class InboxDedupeTests : IAsyncLifetime
     private sealed class FakeProfiles : IProfilesHttpFacade
     {
         public Task<int> GetProviderUserIdByProviderId(int providerId) => Task.FromResult(55);
+        public Task<int> GetOwnerUserIdByOwnerId(int ownerId) => Task.FromResult(ownerId + 100);
     }
 
     private async Task WaitConsumed<T>(int count) where T : class

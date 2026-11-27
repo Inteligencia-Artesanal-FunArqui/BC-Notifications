@@ -16,6 +16,7 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
     private readonly IInAppNotificationCommandService _notificationService;
     private readonly IEquipmentHttpFacade _equipmentFacade;
     private readonly IServiceRequestsHttpFacade _serviceRequestsFacade;
+    private readonly IProfilesHttpFacade _profilesFacade;
     private readonly IInbox _inbox;
     private readonly ILogger<WorkOrderCompletedEventConsumer> _logger;
 
@@ -23,6 +24,7 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
         IInAppNotificationCommandService notificationService,
         IEquipmentHttpFacade equipmentFacade,
         IServiceRequestsHttpFacade serviceRequestsFacade,
+        IProfilesHttpFacade profilesFacade,
         IInbox inbox,
         ILogger<WorkOrderCompletedEventConsumer> logger)
     {
@@ -30,6 +32,7 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
         _notificationService = notificationService;
         _equipmentFacade = equipmentFacade;
         _serviceRequestsFacade = serviceRequestsFacade;
+        _profilesFacade = profilesFacade;
         _logger = logger;
     }
 
@@ -67,7 +70,11 @@ public class WorkOrderCompletedEventConsumer : IConsumer<WorkOrderCompletedEvent
             var severity = eventData.FinalStatus == "CompletedWithIssues" ? "warning" : "success";
 
             // Get owner ID from ServiceRequest using the new facade
-            var ownerId = await _serviceRequestsFacade.GetOwnerIdByServiceRequestId(eventData.ServiceRequestId);
+            var ownerProfileId = await _serviceRequestsFacade.GetOwnerIdByServiceRequestId(eventData.ServiceRequestId);
+            // The request carries the owner PROFILE id; in-app notifications are addressed to the USER id.
+            int? ownerId = ownerProfileId.HasValue
+                ? await _profilesFacade.GetOwnerUserIdByOwnerId(ownerProfileId.Value) is var uid and > 0 ? uid : null
+                : null;
 
             if (ownerId.HasValue)
             {
