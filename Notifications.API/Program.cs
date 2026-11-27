@@ -1,3 +1,6 @@
+using OsitoPolar.Shared.Caching;
+using OsitoPolar.Shared.Resilience;
+using OsitoPolar.Shared.Health;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using MySql.EntityFrameworkCore.Extensions;
@@ -90,7 +93,7 @@ builder.Services.AddHttpClient<IProfilesHttpFacade, ProfilesHttpFacade>(client =
     client.BaseAddress = new Uri(profilesUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 // Equipment Service - for getting equipment names in notifications
 builder.Services.AddHttpClient<IEquipmentHttpFacade, EquipmentHttpFacade>(client =>
@@ -101,7 +104,7 @@ builder.Services.AddHttpClient<IEquipmentHttpFacade, EquipmentHttpFacade>(client
     client.BaseAddress = new Uri(equipmentUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 // ServiceRequests Service - for getting owner ID from service requests (work order notifications)
 builder.Services.AddHttpClient<IServiceRequestsHttpFacade, ServiceRequestsHttpFacade>(client =>
@@ -112,7 +115,7 @@ builder.Services.AddHttpClient<IServiceRequestsHttpFacade, ServiceRequestsHttpFa
     client.BaseAddress = new Uri(serviceRequestsUrl);
     client.Timeout = TimeSpan.FromSeconds(30);
     client.DefaultRequestHeaders.Add("User-Agent", "Notifications-Service/1.0");
-}).AddHttpMessageHandler<ServiceTokenHandler>();
+}).AddOsitoResilience().AddHttpMessageHandler<ServiceTokenHandler>();
 
 // ===========================
 // MassTransit + RabbitMQ Configuration
@@ -169,6 +172,10 @@ builder.Services.AddSwaggerGen(options =>
     options.EnableAnnotations();
 });
 
+builder.Services.AddOsitoHealth().AddDbContextReadyCheck<NotificationsDbContext>();
+
+builder.Services.AddLookupCache();
+
 var app = builder.Build();
 
 // Verify database connection on startup
@@ -203,6 +210,7 @@ app.UseRequestAuthorization();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapOsitoHealth();
 
 Console.WriteLine("🚀 Notifications Service running on port 5007");
 

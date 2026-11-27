@@ -1,19 +1,25 @@
+using OsitoPolar.Shared.Caching;
 using System.Text.Json;
 
 namespace OsitoPolar.Notifications.Service.Infrastructure.External.Http;
 
 public class ProfilesHttpFacade : IProfilesHttpFacade
 {
+    private readonly LookupCache? _lookups;
     private readonly HttpClient _httpClient;
     private readonly ILogger<ProfilesHttpFacade> _logger;
 
-    public ProfilesHttpFacade(HttpClient httpClient, ILogger<ProfilesHttpFacade> logger)
+    public ProfilesHttpFacade(HttpClient httpClient, ILogger<ProfilesHttpFacade> logger, LookupCache? lookups = null)
     {
+        _lookups = lookups;
         _httpClient = httpClient;
         _logger = logger;
     }
 
-    public async Task<int> GetProviderUserIdByProviderId(int providerId)
+    public Task<int> GetProviderUserIdByProviderId(int providerId) =>
+        LookupCache.Cached(_lookups, $"ProfilesHttpFacade:GetProviderUserIdByProviderId:{providerId}", () => GetProviderUserIdByProviderIdCore(providerId));
+
+    private async Task<int> GetProviderUserIdByProviderIdCore(int providerId)
     {
         try
         {
