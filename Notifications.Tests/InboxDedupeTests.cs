@@ -39,6 +39,7 @@ public class InboxDedupeTests : IAsyncLifetime
             x.AddConsumer<WorkOrderCompletedEventConsumer>();
             x.AddConsumer<PaymentProcessedEventConsumer>();
             x.AddConsumer<EquipmentRentalCompletedEventConsumer>();
+            x.AddConsumer<UserRegisteredEventConsumer>();
         });
         _sp = s.BuildServiceProvider(true);
         using (var scope = _sp.CreateScope())
@@ -130,5 +131,25 @@ public class InboxDedupeTests : IAsyncLifetime
         await _harness.Bus.Publish(new EquipmentRentalCompletedEvent { EquipmentId = 5, EquipmentName = "F", OwnerId = 4, ProviderId = 1, StripeSessionId = "cs_user" });
         await WaitConsumed<EquipmentRentalCompletedEvent>(1);
         Assert.Equal(new[] { 55, 104 }, _notes.UserIds.OrderBy(x => x).ToArray());
+    }
+
+    [Fact]
+    public async Task UserRegistered_Twice_OneWelcomeNotificationForThatUser()
+    {
+        var ev = new UserRegisteredEvent { UserId = 321, Username = "ana@x.com", Email = "ana@x.com", Role = "Provider" };
+        await _harness.Bus.Publish(ev);
+        await _harness.Bus.Publish(ev);
+        await WaitConsumed<UserRegisteredEvent>(2);
+        Assert.Equal(1, _notes.Created);
+        Assert.Equal(new[] { 321 }, _notes.UserIds.ToArray());
+    }
+
+    [Fact]
+    public async Task UserRegistered_DifferentUsers_EachGetOneWelcome()
+    {
+        await _harness.Bus.Publish(new UserRegisteredEvent { UserId = 1, Username = "a", Role = "Owner" });
+        await _harness.Bus.Publish(new UserRegisteredEvent { UserId = 2, Username = "b", Role = "Provider" });
+        await WaitConsumed<UserRegisteredEvent>(2);
+        Assert.Equal(new[] { 1, 2 }, _notes.UserIds.OrderBy(x => x).ToArray());
     }
 }
