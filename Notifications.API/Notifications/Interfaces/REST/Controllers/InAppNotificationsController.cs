@@ -1,3 +1,5 @@
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -33,6 +35,7 @@ public class InAppNotificationsController : ControllerBase
     /// <summary>
     /// Create a new in-app notification (called by other services)
     /// </summary>
+    [RequireRoles(Roles.Service, Roles.Admin)]
     [HttpPost]
     [SwaggerOperation(
         Summary = "Create In-App Notification",
@@ -80,7 +83,7 @@ public class InAppNotificationsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error creating notification for user {UserId}", request.UserId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -96,6 +99,9 @@ public class InAppNotificationsController : ControllerBase
     [SwaggerResponse(StatusCodes.Status404NotFound, "User not found")]
     public async Task<IActionResult> GetUserNotifications(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             _logger.LogInformation("Fetching notifications for user {UserId}", userId);
@@ -124,7 +130,7 @@ public class InAppNotificationsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting notifications for user {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -140,6 +146,9 @@ public class InAppNotificationsController : ControllerBase
     [SwaggerResponse(StatusCodes.Status404NotFound, "User not found")]
     public async Task<IActionResult> GetUnreadNotificationCount(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             _logger.LogInformation("Fetching unread notification count for user {UserId}", userId);
@@ -152,7 +161,7 @@ public class InAppNotificationsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting unread count for user {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -166,8 +175,12 @@ public class InAppNotificationsController : ControllerBase
         OperationId = "MarkNotificationAsRead")]
     [SwaggerResponse(StatusCodes.Status200OK, "Notification marked as read")]
     [SwaggerResponse(StatusCodes.Status404NotFound, "Notification not found")]
-    public async Task<IActionResult> MarkAsRead(int notificationId, [FromQuery] int userId)
+    public async Task<IActionResult> MarkAsRead(int notificationId, [FromQuery] int userId = 0)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+        if (userId == 0) userId = HttpContext.GetCaller()!.Id;
+
         try
         {
             _logger.LogInformation("Marking notification {NotificationId} as read for user {UserId}",
@@ -195,7 +208,7 @@ public class InAppNotificationsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error marking notification {NotificationId} as read", notificationId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -210,6 +223,9 @@ public class InAppNotificationsController : ControllerBase
     [SwaggerResponse(StatusCodes.Status200OK, "All notifications marked as read")]
     public async Task<IActionResult> MarkAllAsRead(int userId)
     {
+        var denied = HttpContext.EnsureSelfOrPrivileged(userId);
+        if (denied != null) return denied;
+
         try
         {
             _logger.LogInformation("Marking all notifications as read for user {UserId}", userId);
@@ -222,7 +238,7 @@ public class InAppNotificationsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error marking all notifications as read for user {UserId}", userId);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 }

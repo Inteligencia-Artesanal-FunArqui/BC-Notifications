@@ -2,6 +2,7 @@ using MassTransit;
 using OsitoPolar.Shared.Events.Events;
 using OsitoPolar.Notifications.Service.Domain.Services;
 using OsitoPolar.Notifications.Service.Domain.Model.Commands;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Inbox;
 
 namespace OsitoPolar.Notifications.Service.Application.EventHandlers;
 
@@ -12,13 +13,16 @@ namespace OsitoPolar.Notifications.Service.Application.EventHandlers;
 public class PaymentProcessedEventConsumer : IConsumer<PaymentProcessedEvent>
 {
     private readonly IInAppNotificationCommandService _notificationService;
+    private readonly IInbox _inbox;
     private readonly ILogger<PaymentProcessedEventConsumer> _logger;
 
     public PaymentProcessedEventConsumer(
         IInAppNotificationCommandService notificationService,
+        IInbox inbox,
         ILogger<PaymentProcessedEventConsumer> logger)
     {
         _notificationService = notificationService;
+        _inbox = inbox;
         _logger = logger;
     }
 
@@ -32,6 +36,9 @@ public class PaymentProcessedEventConsumer : IConsumer<PaymentProcessedEvent>
 
         try
         {
+            // One notification per payment: redeliveries are skipped by the inbox.
+            await _inbox.RunOnceAsync("PaymentProcessed", $"payment:{eventData.PaymentId}:{eventData.Status}", async () =>
+            {
             // Only send notification if payment succeeded
             if (eventData.Status == "Succeeded")
             {
@@ -65,6 +72,7 @@ public class PaymentProcessedEventConsumer : IConsumer<PaymentProcessedEvent>
                     "[Notifications->Subscriptions] Payment failure notification sent to user {UserId} for payment {PaymentId}",
                     eventData.UserId, eventData.PaymentId);
             }
+            });
         }
         catch (Exception ex)
         {

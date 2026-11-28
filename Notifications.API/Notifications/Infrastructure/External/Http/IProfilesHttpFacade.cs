@@ -11,4 +11,7 @@ public interface IProfilesHttpFacade
     /// Needed for sending notifications to providers
     /// </summary>
     Task<int> GetProviderUserIdByProviderId(int providerId);
+
+    /// <summary>User ID behind an owner profile ID (notifications are addressed to users, service requests carry owner profile IDs). 0 when unknown.</summary>
+    Task<int> GetOwnerUserIdByOwnerId(int ownerId);
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Inbox;
 using EntityFrameworkCore.CreatedUpdatedDate.Extensions;
 using OsitoPolar.Notifications.Service.Infrastructure.Persistence.EFC.Configuration.Extensions;
 using OsitoPolar.Notifications.Service.Domain.Model.Entities;
@@ -27,6 +28,7 @@ public class NotificationsDbContext(DbContextOptions<NotificationsDbContext> opt
 
         // Apply Notifications context configuration
         builder.ApplyNotificationsConfiguration();
+        builder.ApplyInboxConfiguration();
 
         // Apply snake_case naming convention
         builder.UseSnakeCaseNamingConvention();

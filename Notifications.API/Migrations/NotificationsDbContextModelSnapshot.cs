@@ -159,6 +159,39 @@ namespace OsitoPolar.Notifications.Service.Migrations
 
                     b.ToTable("notifications_logs", (string)null);
                 });
+
+            modelBuilder.Entity("OsitoPolar.Notifications.Service.Shared.Infrastructure.Inbox.ProcessedMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Consumer")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("consumer");
+
+                    b.Property<string>("MessageKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasColumnName("message_key");
+
+                    b.Property<DateTime>("ProcessedAt")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("processed_at");
+
+                    b.HasKey("Id")
+                        .HasName("p_k_processed_messages");
+
+                    b.HasIndex("Consumer", "MessageKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_processed_messages_consumer_key");
+
+                    b.ToTable("processed_messages", (string)null);
+                });
 #pragma warning restore 612, 618
         }
     }

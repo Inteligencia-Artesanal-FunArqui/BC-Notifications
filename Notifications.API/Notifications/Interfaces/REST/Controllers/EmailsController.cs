@@ -1,3 +1,5 @@
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Pipeline.Middleware;
+using OsitoPolar.Notifications.Service.Shared.Infrastructure.Tokens.JWT.Services;
 using System.Net.Mime;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -10,6 +12,7 @@ namespace OsitoPolar.Notifications.Service.Interfaces.REST.Controllers;
 /// <summary>
 /// Controller for sending emails - called by other microservices
 /// </summary>
+[RequireRoles(Roles.Service, Roles.Admin)]
 [ApiController]
 [Route("api/v1/notifications/emails")]
 [Produces(MediaTypeNames.Application.Json)]
@@ -61,7 +64,7 @@ public class EmailsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending simple email to {Email}", request.To);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -109,7 +112,7 @@ public class EmailsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending templated email to {Email}", request.To);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -154,7 +157,7 @@ public class EmailsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending welcome email to {Email}", request.Email);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 
@@ -213,7 +216,7 @@ public class EmailsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error sending 2FA code email to {Email}", request.Email);
-            return StatusCode(500, new { message = "Internal server error", error = ex.Message });
+            return StatusCode(500, new { message = "Internal server error" });
         }
     }
 }

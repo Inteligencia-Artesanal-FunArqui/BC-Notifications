@@ -25,7 +25,7 @@ public class ServiceRequestsHttpFacade : IServiceRequestsHttpFacade
                 "[Notifications->ServiceRequests] Fetching owner ID for ServiceRequest {ServiceRequestId}",
                 serviceRequestId);
 
-            var response = await _httpClient.GetAsync($"/api/v1/servicerequests/{serviceRequestId}");
+            var response = await _httpClient.GetAsync($"/api/v1/service-requests/{serviceRequestId}");
 
             if (response.IsSuccessStatusCode)
             {
