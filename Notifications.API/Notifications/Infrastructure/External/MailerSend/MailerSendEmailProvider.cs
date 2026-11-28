@@ -23,8 +23,21 @@ public class MailerSendEmailProvider : IEmailProvider
         _logger = logger;
     }
 
+    /// <summary>No SMTP service is available: without real credentials sending is skipped (logged), never failed or thrown.</summary>
+    private bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(_config.SmtpHost)
+        && !string.IsNullOrWhiteSpace(_config.SmtpUsername) && !_config.SmtpUsername.StartsWith("YOUR_", StringComparison.OrdinalIgnoreCase)
+        && !string.IsNullOrWhiteSpace(_config.SmtpPassword)
+        && !string.IsNullOrWhiteSpace(_config.FromEmail);
+
     public async Task<EmailResult> SendEmailAsync(EmailRequest request)
     {
+        if (!IsConfigured)
+        {
+            _logger.LogInformation("Email to {To} (subject: {Subject}) skipped: SMTP credentials are not configured", request.To, request.Subject);
+            return EmailResult.SuccessResult("skipped:smtp-not-configured");
+        }
+
         try
         {
             _logger.LogInformation(

@@ -130,6 +130,7 @@ builder.Services.AddMassTransit(x =>
     x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.WorkOrderCompletedEventConsumer>();
     x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.PaymentProcessedEventConsumer>();
     x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.EquipmentRentalCompletedEventConsumer>();
+    x.AddConsumer<OsitoPolar.Notifications.Service.Application.EventHandlers.UserRegisteredEventConsumer>();
 
     // Configure RabbitMQ
     x.UsingRabbitMq((context, cfg) =>
@@ -190,7 +191,13 @@ using (var scope = app.Services.CreateScope())
     try
     {
         if (builder.Configuration.GetValue<bool>("Database:UseMigrations")) context.Database.Migrate(); // baseline first, see SCHEMA-CHANGES.md
-        else context.Database.EnsureCreated();
+        else
+        {
+            context.Database.EnsureCreated();
+            // Databases created by an older model never get new tables/columns from EnsureCreated: add them (additive, idempotent, never throws).
+            if (builder.Configuration.GetValue("Database:AutoUpgrade", true))
+                OsitoPolar.Shared.Schema.SchemaUpgrader.UpgradeAsync(context, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SchemaUpgrader")).GetAwaiter().GetResult();
+        }
         Console.WriteLine("✅ Database connection successful and schema ensured");
     }
     catch (Exception ex)
